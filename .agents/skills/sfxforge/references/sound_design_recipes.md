@@ -1,6 +1,19 @@
 # Sound Design Recipes, Anatomy & Free Commercial Libraries Reference
 
-## 1. Layered Sound Anatomy (Transient + Body + Sub + Texture + Tail)
+## 1. Four-Pillar Source Selection Matrix (How to Choose Sources Like a Senior Sound Designer)
+
+Always match each sound anatomy layer to the best-suited source pillar rather than forcing one source to do everything:
+
+| Pillar | Best Roles / Scenarios | Core Strength | Watch-outs |
+| :--- | :--- | :--- | :--- |
+| **1. Direct Library (`library_search` / `freesound_cc0`)** | Real material transients & foley (wood, steel, stone, bowstring, armor, cloth, footsteps) | Authentic micro-physical realism, zero GPU cost | Trim stray bounces/reverb; pitch-shift down (-8 to -14st) + lowpass for organic sub-thump! |
+| **2. Procedural / Physical Synths** | Power punch (`impact_sub_synth`), precise Doppler speed (`whoosh_synth` / `arrow_speed_zip`), stylized/cartoon elasticity (`arrow_twang_wobble`), sci-fi/UI | Exact ms & Hz control, squeaky-clean noise floor, 0.2s iteration | Layer with real library foley when organic surface texture is desired |
+| **3. MIDI + Open-Source SoundFonts (`midi_instrument`)** | Musical/pitched UI & progression (XP combos, Level Up, healing, chimes, stingers) | Pure musical harmony (e.g. Major Pentatonic combos overlap cleanly without dissonance) | Best for pitched/emotional cues; keep clean without white-noise reverb |
+| **4. Local GPU AI (`local_ai_t2a` — TangoFlux)** | Complex organic/fantasy textures impossible to record or model mathematically (dragon roars, arcane surges, fire bursts, dense ambience) | Infinite on-demand foley studio locally on RTX 3080/5080 | Treat as **raw layer material**, never a finished drop-in; highpass/lowpass diffusion fizz & trim onset |
+
+---
+
+## 2. Layered Sound Anatomy (Transient + Body + Sub + Texture + Tail)
 
 Never rely on a single flat sound. Deconstruct every game SFX across time and frequency:
 
