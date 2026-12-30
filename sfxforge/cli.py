@@ -16,6 +16,7 @@ from rich.table import Table
 from sfxforge.core.audio_utils import load_audio_file
 from sfxforge.core.engine import SFXEngine
 from sfxforge.core.models import ProjectPatch, ProjectSpec, SFXProject
+from sfxforge.core.paths import get_install_root, get_models_dir
 from sfxforge.core.plugin_base import PluginKind
 from sfxforge.core.registry import get_registry
 from sfxforge.library.freesound import FreesoundClient
@@ -85,13 +86,16 @@ def doctor(ctx: click.Context, json_out: bool) -> None:
         pass
 
     report = {
+        "install_root": str(get_install_root()),
         "workspace": str(ws),
+        "models_hf_home": str(get_models_dir()),
         "python": sys.version.split()[0],
         "ffmpeg": shutil.which("ffmpeg") or "missing",
         "gpu": gpu_info,
         "pytorch": torch_info,
         "pedalboard_vst3": pedalboard_ok,
         "plugins": {k.value: len(reg.list_plugins(k)) for k in PluginKind},
+        "library_root": str(lib.library_root),
         "library_indexed_samples": len(lib.load_index()),
         "soundfonts_installed": [s["filename"] for s in sf_mgr.list_installed()],
         "freesound_api_configured": fs_configured,

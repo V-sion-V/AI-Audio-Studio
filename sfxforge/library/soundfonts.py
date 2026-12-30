@@ -6,6 +6,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from sfxforge.core.paths import get_install_root
+
 # Verified commercial-safe General MIDI SoundFonts
 FREE_SOUNDFONTS: dict[str, dict[str, str]] = {
     "musescore_general": {
@@ -108,48 +110,58 @@ class SoundFontManager:
 
     def __init__(self, workspace_root: Path | None = None) -> None:
         self.workspace_root = (workspace_root or Path.cwd()).resolve()
-        self.sf_dir = self.workspace_root / "library" / "soundfonts"
+        self.install_root = get_install_root()
+        ws_sf = self.workspace_root / "library" / "soundfonts"
+        inst_sf = self.install_root / "library" / "soundfonts"
+        self.sf_dir = ws_sf if (ws_sf.exists() and any(ws_sf.rglob("*.sf*"))) else (inst_sf if inst_sf.exists() else ws_sf)
+        self._search_dirs = [ws_sf] if ws_sf == inst_sf else [ws_sf, inst_sf]
 
     def list_installed(self) -> list[dict[str, Any]]:
-        if not self.sf_dir.exists():
-            return []
         out = []
-        for fp in sorted(self.sf_dir.rglob("*")):
-            if fp.is_file() and fp.suffix.lower() in self.SF_EXTS:
+        seen: set[Path] = set()
+        for d in self._search_dirs:
+            if not d.exists():
+                continue
+            for fp in sorted(d.rglob("*")):
+                rp = fp.resolve()
+                if rp in seen or not fp.is_file() or fp.suffix.lower() not in self.SF_EXTS:
+                    continue
+                seen.add(rp)
+                base = self.workspace_root if str(rp).startswith(str(self.workspace_root)) else self.install_root
                 out.append(
                     {
                         "name": fp.stem,
                         "filename": fp.name,
-                        "rel_path": fp.relative_to(self.workspace_root).as_posix(),
+                        "rel_path": rp.relative_to(base).as_posix(),
+                        "path": str(rp),
                         "size_mb": round(fp.stat().st_size / (1024 * 1024), 2),
                     }
                 )
         return out
 
     def resolve(self, spec: str = "auto") -> Path:
-        """Resolve 'auto', a SoundFont stem/key, or explicit path to a local .sf2 file."""
+        """Resolve 'auto', a SoundFont stem/key, or explicit path across workspace and install_root."""
         s = (spec or "auto").strip()
         if s and s.lower() != "auto":
-            p = Path(s)
-            if p.exists():
-                return p.resolve()
-            rel = (self.workspace_root / s).resolve()
-            if rel.exists():
-                return rel
-            # Match inside library/soundfonts/
-            if self.sf_dir.exists():
-                for fp in sorted(self.sf_dir.rglob("*")):
-                    if fp.is_file() and fp.suffix.lower() in self.SF_EXTS:
-                        if s.lower() in fp.stem.lower() or s.lower() in fp.name.lower():
-                            return fp.resolve()
-        # Auto pick best installed SoundFont
-        if self.sf_dir.exists():
-            preferred = ["MuseScore_General.sf2", "GeneralUser_GS.sf2", "FluidR3_GM.sf2"]
+            for cand in (Path(s), self.workspace_root / s, self.install_root / s):
+                if cand.exists() and cand.is_file():
+                    return cand.resolve()
+            for d in self._search_dirs:
+                if d.exists():
+                    for fp in sorted(d.rglob("*")):
+                        if fp.is_file() and fp.suffix.lower() in self.SF_EXTS:
+                            if s.lower() in fp.stem.lower() or s.lower() in fp.name.lower():
+                                return fp.resolve()
+        # Auto pick best installed SoundFont across workspace then install_root
+        preferred = ["MuseScore_General.sf2", "GeneralUser_GS.sf2", "FluidR3_GM.sf2"]
+        for d in self._search_dirs:
+            if not d.exists():
+                continue
             for pref in preferred:
-                cand = self.sf_dir / pref
+                cand = d / pref
                 if cand.exists() and cand.stat().st_size > 100_000:
                     return cand.resolve()
-            for fp in sorted(self.sf_dir.rglob("*")):
+            for fp in sorted(d.rglob("*")):
                 if fp.is_file() and fp.suffix.lower() in self.SF_EXTS and fp.stat().st_size > 100_000:
                     return fp.resolve()
         raise FileNotFoundError(

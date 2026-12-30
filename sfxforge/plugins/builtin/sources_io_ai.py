@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 
 from sfxforge.core.audio_utils import db_to_linear, ensure_stereo, load_audio_file, save_wav
+from sfxforge.core.paths import configure_hf_home, get_install_root
 from sfxforge.core.plugin_base import ParamSpec, PluginKind, PluginMeta, SourcePlugin
 
 
@@ -56,8 +57,10 @@ class AudioFileSourcePlugin(SourcePlugin):
         if not raw_path:
             raise ValueError("audio_file plugin requires non-empty 'path' parameter.")
         fp = Path(raw_path)
-        if not fp.is_absolute() and workspace_root is not None:
-            fp = (workspace_root / fp).resolve()
+        if not fp.is_absolute():
+            ws_cand = (workspace_root / fp).resolve() if workspace_root is not None else fp.resolve()
+            inst_cand = (get_install_root() / fp).resolve()
+            fp = ws_cand if ws_cand.exists() else (inst_cand if inst_cand.exists() else ws_cand)
         audio, _ = load_audio_file(fp, target_sr=sample_rate)
         if bool(p["trim_onset"]):
             audio = _trim_leading_silence(audio, sample_rate, threshold_db=float(p["onset_threshold_db"]))
@@ -100,7 +103,7 @@ class LibrarySearchSourcePlugin(SourcePlugin):
             )
         pick = int(p["pick_index"]) % len(matches)
         entry = matches[pick]
-        audio_path = (root / entry["rel_path"]).resolve()
+        audio_path = (mgr.base_root / entry["rel_path"]).resolve()
         audio, _ = load_audio_file(audio_path, target_sr=sample_rate)
         if bool(p["trim_onset"]):
             audio = _trim_leading_silence(audio, sample_rate, threshold_db=-42.0)
@@ -140,8 +143,9 @@ class LocalAIT2ASourcePlugin(SourcePlugin):
         workspace_root: Path | None = None,
     ) -> tuple[np.ndarray, dict[str, Any]]:
         p = self.meta.resolve_params(params)
-        root = workspace_root or Path.cwd()
-        cache_dir = root / ".sfxforge_cache" / "local_ai_t2a"
+        install_root = get_install_root()
+        configure_hf_home(install_root)
+        cache_dir = install_root / ".sfxforge_cache" / "local_ai_t2a"
         cache_dir.mkdir(parents=True, exist_ok=True)
         var_seed = seed + int(p.get("_variation_index", 0)) * 131
         cache_key = hashlib.sha256(

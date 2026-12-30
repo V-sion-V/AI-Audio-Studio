@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 
 from sfxforge.core.audio_utils import load_audio_file, to_mono
+from sfxforge.core.paths import get_install_root
 
 # Verified 100% CC0 (Public Domain, free for commercial games, no attribution required) packs
 FREE_CC0_PACKS: dict[str, dict[str, str]] = {
@@ -143,7 +144,19 @@ class SFXLibraryManager:
 
     def __init__(self, workspace_root: Path | None = None) -> None:
         self.workspace_root = (workspace_root or Path.cwd()).resolve()
-        self.library_root = self.workspace_root / "library"
+        self.install_root = get_install_root()
+        ws_lib = self.workspace_root / "library"
+        inst_lib = self.install_root / "library"
+        # Use workspace library if it exists and has an index; otherwise share the install_root library
+        if (ws_lib / "index.json").exists() or self.workspace_root == self.install_root:
+            self.base_root = self.workspace_root
+            self.library_root = ws_lib
+        elif (inst_lib / "index.json").exists() or inst_lib.exists():
+            self.base_root = self.install_root
+            self.library_root = inst_lib
+        else:
+            self.base_root = self.workspace_root
+            self.library_root = ws_lib
         self.cc0_root = self.library_root / "cc0"
         self.downloads_root = self.library_root / "downloads"
         self.index_path = self.library_root / "index.json"
@@ -215,7 +228,7 @@ class SFXLibraryManager:
 
         entries: list[dict[str, Any]] = []
         for fp in sorted(best_per_stem.values()):
-            rel = fp.relative_to(self.workspace_root).as_posix()
+            rel = fp.relative_to(self.base_root).as_posix()
             rel_lib = fp.relative_to(self.library_root).parts
             pack = rel_lib[1] if (len(rel_lib) >= 2 and rel_lib[0] == "cc0") else (rel_lib[0] if rel_lib else "local")
             license_str = FREE_CC0_PACKS.get(pack, {}).get("license", "CC0-1.0" if "cc0" in fp.parts else "Local/Verify")

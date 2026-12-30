@@ -1,151 +1,103 @@
 ---
 name: sfxforge
 description: >-
-  Installs, distributes, operates, and dynamically extends SFXForge—a plugin-first
-  pure-Python game SFX mini-DAW (CLI + Web GUI + MCP) with local GPU AI audio support,
-  free commercial CC0 sound libraries, and a closed-loop multimodal auditory QA workflow.
-  Use when the user asks to install/deploy this skill or workflow on a machine, design or
-  iterate game sound effects (combat, weapons, magic, UI, loops), audition/critique WAV
-  assets, launch the SFXForge GUI/MCP server, or add new audio plugins.
+  Operates and dynamically extends SFXForge—a plugin-first pure-Python game SFX
+  mini-DAW (CLI + Web GUI + MCP) with local GPU AI audio, MIDI SoundFont instruments,
+  free commercial CC0 & Freesound libraries, and a closed-loop multimodal auditory QA
+  workflow. Use when the user asks to design, synthesize, layer, iterate, or audition
+  game sound effects (combat, weapons, magic, UI, loops), launch the SFXForge GUI/MCP
+  server, or dynamically add new audio plugins.
 ---
 
-# SFXForge — AI Game Sound Designer Workflow & Auto-Distribution Skill
+# SFXForge — AI Game Sound Designer Usage Skill
 
-SFXForge imitates a professional game sound designer via a **plugin-first pure-Python mini-DAW** shared identically by AI Agents (CLI / MCP) and humans (REAPER-style Web Studio GUI), closed by **Objective DSP Telemetry + Native Multimodal Audio Listening**.
-
----
-
-## Mode A: Install / Distribute the Workflow on Any Computer
-
-When a new user asks to **install this skill / deploy SFXForge on a computer** (e.g., an RTX 5080 or RTX 3080 workstation, or a CPU laptop), follow this **3-step Interactive Onboarding Flow**:
-
-### Step A1: Pre-Install Consultation (MUST ask the user before running bootstrap)
-First check the machine's GPU (`nvidia-smi`) and OS quickly, then **explicitly prompt the user** with clear guidance on these two optional power-ups before installing:
-
-1. **Ask whether to deploy Local GPU AI Audio Generation (`TangoFlux` / `Stable Audio Open`)**:
-   - **Hardware Requirements**:
-     - Recommended: NVIDIA GPU with >= 8–10 GB VRAM (e.g., RTX 3080 10GB, RTX 4070+, RTX 5080 16GB) and ~8–12 GB free disk space (PyTorch CUDA + model weights).
-     - Bootstrap auto-detects GPU architecture: RTX 50-series (Blackwell `sm_120`) uses PyTorch `cu128`; RTX 30/40-series uses PyTorch `cu124`.
-     - Skipping local AI is completely fine on CPU/low-VRAM machines—the core engine (578 CC0 samples + physical synths + MIT SoundFont MIDI instruments + DSP + GUI) still works 100% offline, and local AI can be added anytime later.
-   - **Benefits of Deploying**:
-     - Unlocks an **unlimited, zero-API-cost, 100% local AI foley studio** (generates complex organic textures, magic sparkles, creature vocalizations, and cinematic layers in ~2–5s on RTX 3080/5080).
-     - Built-in disk caching (`.sfxforge_cache/`) + automatic VRAM unload after each render so 10GB GPUs never OOM.
-
-2. **Ask whether to connect a Freesound Account as an Online Expanded Library**:
-   - **Benefits of Connecting**:
-     - Expands your sound pool from ~578 local CC0 samples to **650,000+ real-world recordings** on Freesound.org.
-     - Defaults strictly to **CC0 (Public Domain, commercial-safe, zero attribution)**, with optional `cc-by` support that automatically records credits in `CREDITS.md`.
-     - Allows AI Agents and humans to search online, pull HQ audio converted to 48kHz/24-bit WAV straight into `library/freesound/` for offline reuse, or reference `freesound_cc0` directly inside project tracks.
-   - **How to Connect (takes ~30 seconds)**:
-     1. Sign in at `https://freesound.org/` and apply for a free API v2 key at `https://freesound.org/apiv2/apply/`.
-     2. Copy the generated **Client secret / API key**.
-     3. Run in the workspace (stored locally in git-ignored `.sfxforge_secrets.json`, never committed to Git):
-        ```powershell
-        .venv\Scripts\sfxforge.exe library freesound-auth <YOUR_API_KEY>
-        ```
-        *(Linux/macOS: `.venv/bin/sfxforge library freesound-auth <YOUR_API_KEY>`)*
-
-### Step A2: Run Automated Bootstrap & Verify Health
-Execute the bundled script according to the user's answer in Step A1:
-- **Windows (PowerShell)**:
-  - Core engine + 578 CC0 SFX + MIT SoundFont (`MuseScore_General.sf2`):
-    ```powershell
-    powershell -ExecutionPolicy Bypass -File "<skill_dir>\scripts\bootstrap.ps1" -TargetDir "<workspace_dir>"
-    ```
-  - If user opted **YES** to Local GPU AI, add `-WithLocalAI`:
-    ```powershell
-    powershell -ExecutionPolicy Bypass -File "<skill_dir>\scripts\bootstrap.ps1" -TargetDir "<workspace_dir>" -WithLocalAI
-    ```
-  - If deploying on a fresh machine without local source files, `bootstrap.ps1` / `bootstrap.sh` automatically clones `https://github.com/V-sion-V/AI-Audio-Studio.git` (or unpacks `<skill_dir>\resources\sfxforge_source.zip` if present, or uses custom `-RepoUrl`).
-- **Linux / macOS**:
-  ```bash
-  bash "<skill_dir>/scripts/bootstrap.sh" "<workspace_dir>"
-  # Prefix with SFXFORGE_WITH_LOCAL_AI=1 if the user opted YES to Local GPU AI
-  ```
-- **Verify & Connect Optional Services**:
-  - Run `.venv\Scripts\sfxforge.exe doctor` (or `.venv/bin/sfxforge doctor`) and `pytest -q` to confirm Python, FFmpeg, plugins, CC0 library, SoundFont, and CUDA (if enabled).
-  - If the user chose to connect Freesound and provided their API key (or ran `freesound-auth` themselves), verify with `sfxforge library freesound-search "click" --license cc0 --top 1`.
-  - *(Optional MCP registration)* Point your MCP client at Command `<workspace>/.venv/Scripts/sfxforge.exe` (or `.venv/bin/sfxforge`) with Args `["--workspace", "<workspace>", "mcp"]`.
-
-### Step A3: Post-Install Onboarding — Tell the User How to Use This Skill (MUST present after setup!)
-Once verification passes, **always summarize a concise "How to Use SFXForge" guide** for the user covering:
-1. **Natural-Language Sound Production (AI Sound Designer Closed-Loop)**:
-   - Tell the Agent what game sound you need (e.g., *"制作一套中世纪剑刃弹反音效，要 4 个变体"*, *"用钢琴和钢片琴做 RPG 获得经验 0→6 递进音和升级音效"*, *"先从 Freesound 搜金属碰撞声，再叠合成重甲受击"*).
-   - The Agent will decompose layers, mix across the **4 unified audio pillars** (CC0/Freesound library, physical synths, MIDI `.sf2` instruments, local GPU AI), render 48kHz/24-bit WAVs, **actually listen to the audio + inspect spectrograms**, and iteratively patch until polished.
-2. **Human Takeover via Local Studio GUI**:
-   - Run `.venv\Scripts\sfxforge.exe gui <project.sfxproj.json>` to open the REAPER-inspired dark-mode Web Studio (multi-track timeline dragging, Mute/Solo, auto-generated plugin sliders, WebAudio preview & variation reels, and **Auto-Sync** with AI CLI edits).
-3. **Dynamic Runtime Extension ("Everything is a Plugin")**:
-   - Tell the Agent anytime during production: *"新增一个 xxx 合成器/效果器插件"* — it scaffolds a plugin into `plugins/`, reloads it live in CLI/GUI, and commits to Git.
-4. **Exporting to Another Computer**:
-   - Run `.venv\Scripts\python.exe .agents\skills\sfxforge\scripts\export_skill_bundle.py` to generate a self-contained `dist/sfxforge-skill-portable.zip`, extract it on the target PC into `.agents/skills/sfxforge/` (or `~/.gemini/config/skills/sfxforge/`), and ask the Agent there to install the `sfxforge` skill.
+> **Tool Installation Links (Auto-Configured by Installer)**
+> - **Install Root (`SFXFORGE_HOME`)**: `{{INSTALL_DIR}}`
+> - **CLI Executable**: `{{SFXFORGE_EXE}}`
+> - **Python Executable**: `{{PYTHON_EXE}}`
+> - **Local AI Model Cache (`HF_HOME`)**: `{{HF_HOME}}`
+> - **Global Custom Plugins Dir**: `{{PLUGINS_DIR}}`
+>
+> *(If placeholders like `{{SFXFORGE_EXE}}` have not yet been substituted—for example when developing directly inside the repository—use `.venv\Scripts\sfxforge.exe` on Windows or `.venv/bin/sfxforge` on POSIX inside the current repository root, or run `scripts/install.ps1` / `scripts/install.sh` per `README.md`.)*
 
 ---
 
-## Mode B: AI Game Sound Designer Closed-Loop Production SOP
+## Core Path & Workspace Rules
 
-Never rely on a single flat sound. Follow this 6-step human-craft loop for every game SFX:
+1. **Tool & Shared Assets live at Install Root (`{{INSTALL_DIR}}`)**:
+   - The CLI automatically shares the CC0 library, MIT SoundFonts, Freesound credentials, local AI weights (`HF_HOME`), AI cache, and global custom plugins stored inside `{{INSTALL_DIR}}`.
+   - Always pass `--workspace <active_workspace>` when invoking `{{SFXFORGE_EXE}}` from another project directory, and set `HF_HOME={{HF_HOME}}` if running local AI generation.
+2. **User Projects & Audio Outputs ALWAYS Follow the User's Current Workspace**:
+   - **Never** hardcode a fixed output path and **never** write user `.sfxproj.json` projects or rendered `.wav` files into `{{INSTALL_DIR}}`.
+   - Place `.sfxproj.json` files, rendered `.wav` deliverables, QA reports, and audition reels wherever the user specifies or in their active game workspace directory.
 
-### Step 1: Deconstruct Brief & Sound Anatomy
-- Define technical spec (`3d_mono` dry for 3D world combat vs `2d_stereo` for UI/Hero magic; `48kHz / 24-bit`; target LUFS & `-1.5 dBTP` ceiling; expected `hit_point_ms`; variation count `4–6`).
-- Plan layered tracks (`anticipation` / `transient` / `body` / `sub` / `texture` / `tail`) with **5–25 ms transient staging offsets** and frequency partitioning. See [Sound Design Recipes & Standards](./references/sound_design_recipes.md).
+---
 
-### Step 2: Inspect Available Plugins, SoundFonts & Sound Libraries (4 Unified Audio Pillars)
+## Standard AI Sound Designer Closed-Loop Workflow (6 Steps)
+
+Never rely on a single flat sound. Follow this human-craft loop for every game SFX:
+
+### Step 1: Deconstruct Brief & Technical Spec
+- Clarify style (stylized/cartoon vs realistic), spatial mode (`3d_mono` dry for 3D world combat/props vs `2d_stereo` for UI/Hero magic), `48kHz / 24-bit`, target LUFS, `-1.5 dBTP` ceiling, expected `hit_point_ms` (use `0–10ms` for instant combat/impact triggers), and variation count (`4–6`).
+- Break the sound into anatomy layers (`anticipation` / `transient` / `body` / `sub` / `texture` / `tail`) with **5–25 ms transient staging** and frequency partitioning.
+
+### Step 2: Select Sources Across the 4 Unified Audio Pillars
+Consult [Four-Pillar Source Selection Matrix & Recipes](./references/sound_design_recipes.md) before picking sources:
+1. **Direct Library Retrieval** (`library_search`, `freesound_cc0`, `audio_file`): best for real physical material transients (wood, metal, stone, bowstring, armor, footsteps). Pitch-shift down (`-4` to `-12 st`) + lowpass for organic punch!
+2. **Physical / Procedural Synths** (`whoosh_synth`, `metallic_modal_synth`, `impact_sub_synth`, `bow_string_synth`, `blackpowder_synth`, `magic_arcane_synth`, `noise_texture_synth`, plus custom plugins like `blade_scrape_synth`, `arrow_speed_zip`, `arrow_twang_wobble`): best for exact ms/Hz power, Doppler speed, and squeaky-clean cartoon/UI elasticity.
+3. **MIDI + Open-Source SoundFonts** (`midi_instrument` with `MuseScore_General.sf2`): best for musical/pitched UI cues, Major Pentatonic XP combos, Level Up fanfares, and healing chimes.
+4. **Local GPU AI** (`local_ai_t2a` — `TangoFlux`): best as a raw single-layer foley studio for complex organic/fantasy textures (fire bursts, arcane surges, creature roars). Always filter/trim onset and never drop in raw diffusion fizz on clean cartoon UI!
+
+Inspect available tools & samples:
 ```powershell
-.venv\Scripts\sfxforge.exe plugin list
-.venv\Scripts\sfxforge.exe library search "<keywords>" --top 10
-.venv\Scripts\sfxforge.exe soundfont list
-# Optional online Freesound search (after `sfxforge library freesound-auth <API_KEY>`):
-.venv\Scripts\sfxforge.exe library freesound-search "<keywords>" --license cc0 --max-dur 5
+"{{SFXFORGE_EXE}}" --workspace "<active_workspace>" plugin list
+"{{SFXFORGE_EXE}}" --workspace "<active_workspace>" library search "<keywords>" --top 10
+"{{SFXFORGE_EXE}}" --workspace "<active_workspace>" soundfont list
+# Optional online Freesound CC0 search & pull into shared library:
+"{{SFXFORGE_EXE}}" --workspace "<active_workspace>" library freesound-search "<keywords>" --license cc0 --max-dur 4 --top 6
+"{{SFXFORGE_EXE}}" --workspace "<active_workspace>" library freesound-pull <SOUND_ID> --to-library
 ```
-Combine all **4 audio source pillars**:
-1. **Direct Library Retrieval**: `library_search` (local indexed CC0 packs), `freesound_cc0` (Freesound API v2 CC0/CC-BY), `audio_file`.
-2. **Physical / Procedural Synths**: `whoosh_synth`, `metallic_modal_synth`, `impact_sub_synth`, `bow_string_synth`, `blackpowder_synth`, `magic_arcane_synth`, `noise_texture_synth`, plus custom workspace plugins (`blade_scrape_synth`).
-3. **MIDI & Open-Source SoundFonts (`.sf2`)**: `midi_instrument` (`Acoustic Grand Piano`, `Celesta`, `Glockenspiel`, `Orchestral Harp`, `Timpani`, `String Ensemble 1`, `Choir Aahs`, `Brass Section`, etc. via `MuseScore_General.sf2` / `FluidR3_GM.sf2`).
-4. **Local GPU AI Generation**: `local_ai_t2a` (`TangoFlux` / `Stable Audio Open` on RTX 5080 `cu128` or RTX 3080 `cu124` with automatic disk caching & VRAM release).
+*Tip:* When pulling Freesound or library samples, **audition raw candidate WAVs via `read_file` before layering** so you pick the cleanest takes!
 
-### Step 3: Author Project (`.sfxproj.json`) & Render Hero Take + QA Report
-Write or edit a project JSON file and render:
+### Step 3: Author `.sfxproj.json` & Render Hero Take + QA Report
+Create/edit the project inside the user's current workspace and render:
 ```powershell
-.venv\Scripts\sfxforge.exe render projects/<name>.sfxproj.json -o outputs/<name> --variations 1 --report --json-out
+"{{SFXFORGE_EXE}}" --workspace "<active_workspace>" render "<proj.sfxproj.json>" -o "<output_dir>" --variations 1 --report --json-out
 ```
 
-### Step 4: Dual-Sensor Auditory Review (Objective Gate + Native Multimodal Listening)
-1. **Check Objective Telemetry JSON** (`passed`, `integrated_lufs`, `true_peak_dbtp`, `peak_impact_ms` vs `hit_point_ms`, `phase_correlation`, `band_energy_pct`, `warnings`/`failures`).
-2. **ACTUALLY LISTEN & LOOK using `read_file`**:
-   - Read the rendered `.wav` directly with `read_file` (multimodal audio!) AND read the rendered `.png` waveform/spectrogram chart.
-   - Audit as a Senior Audio Director:
-     - *Material realism*: Does steel sound like sharp hardened steel, wood like dry wood, black powder like an explosive blast?
-     - *Transient punch & cohesion*: Are layers fused or detached ("double hit")? Is low-mid (150–400Hz) muddying the bite?
-     - *Artifacts & dryness*: Any harsh buzzing, unnatural digital ringing, abrupt tail cuts, or excessive reverb on a 3D asset?
+### Step 4: Dual-Sensor Auditory Review (Objective Gate + Multimodal Ears)
+1. Check the objective QA telemetry (`passed`, `integrated_lufs`, `true_peak_dbtp`, `peak_impact_ms` vs `hit_point_ms`, `phase_correlation`, `band_energy_pct`, `warnings`/`failures`).
+2. **ACTUALLY LISTEN & LOOK via `read_file`**:
+   - Open the rendered `.wav` (audio modality) AND the `.png` waveform/spectrogram chart.
+   - Audit critically as a Senior Audio Director: check material realism, cartoon cleanliness (zero harsh high-frequency friction/fizz), instant 0ms responsiveness, stray secondary bounces, layer cohesion, and tonal pleasantness.
 
-### Step 5: Emit Structured JSON Patch & Iterate (Max 3–4 Loops)
-Translate concrete listening critique into an actionable `ProjectPatch` JSON and apply it:
+### Step 5: Apply Structured Critic JSON Patch & Iterate (Max 3–4 Loops)
+Convert concrete listening critiques into a `ProjectPatch` JSON, apply, re-render, and re-listen:
 ```powershell
-.venv\Scripts\sfxforge.exe patch projects/<name>.sfxproj.json outputs/<name>/patch_v2.json
-.venv\Scripts\sfxforge.exe render projects/<name>.sfxproj.json -o outputs/<name> --variations 1 --report --json-out
+"{{SFXFORGE_EXE}}" --workspace "<active_workspace>" patch "<proj.sfxproj.json>" "<patch.json>"
+"{{SFXFORGE_EXE}}" --workspace "<active_workspace>" render "<proj.sfxproj.json>" -o "<output_dir>" --variations 1 --report --json-out
 ```
-Re-listen via `read_file` to verify the fix before moving to variations.
 
-### Step 6: Batch Variations, Audition Reel & Human GUI Handoff
+### Step 6: Batch Variations, Audition Reel & Human GUI Takeover
 1. Render all variations + concatenated `audition_reel.wav`:
    ```powershell
-   .venv\Scripts\sfxforge.exe render projects/<name>.sfxproj.json -o outputs/<name> --variations 4 --report --reel
+   "{{SFXFORGE_EXE}}" --workspace "<active_workspace>" render "<proj.sfxproj.json>" -o "<output_dir>" --variations 4 --report --reel
    ```
-2. **Listen to `<asset_id>_audition_reel.wav` via `read_file`** to verify there is no "machine-gun effect" and all variations share consistent loudness and timbre.
-3. For human tweaking or live co-editing (auto-syncs with AI CLI edits):
+2. **Listen to `<asset_id>_audition_reel.wav` via `read_file`** to verify zero "machine-gun effect" and balanced loudness.
+3. Launch the REAPER-inspired local Web Studio GUI anytime the user wants to drag clips, adjust plugin sliders live, or co-edit (Auto-Syncs with CLI edits):
    ```powershell
-   .venv\Scripts\sfxforge.exe gui projects/<name>.sfxproj.json
+   "{{SFXFORGE_EXE}}" --workspace "<active_workspace>" gui "<proj.sfxproj.json>"
    ```
 
 ---
 
-## Mode C: Dynamic Runtime Extension ("Everything is a Plugin")
+## Dynamic Runtime Extension ("Everything is a Plugin")
 
-If a sound requires a new synthesis model, DSP processor, or analyzer during production:
-1. Scaffold a plugin immediately inside workspace `plugins/`:
+If a sound requires a new synthesis model, DSP effect, analyzer, or exporter during production:
+1. Scaffold directly into the shared global plugins directory (so all future workspaces benefit) or the active workspace's `plugins/`:
    ```powershell
-   .venv\Scripts\sfxforge.exe plugin scaffold source <name> -d "<description>"
+   "{{SFXFORGE_EXE}}" --workspace "{{INSTALL_DIR}}" plugin scaffold source <name> -d "<description>"
    # Kinds: source | effect | analyzer | exporter
    ```
 2. Implement typed `ParamSpec` + audio DSP following [Plugin Development Guide](./references/plugin_dev_guide.md).
-3. Verify with `sfxforge plugin schema <kind> <name>` and `pytest -q`, then click **Reload Plugins** in GUI (if open) and commit to Git so the workflow evolves continuously.
+3. Verify schema with `plugin schema <kind> <name>` and click **Reload Plugins** in GUI if open.

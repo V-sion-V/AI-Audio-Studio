@@ -1,43 +1,36 @@
 #!/usr/bin/env bash
-# Automated SFXForge installer & distributor for Linux / macOS (RTX 5080 / 3080 / Apple Silicon / CPU)
+# AI-Audio-Studio (SFXForge) Linux / macOS Installer
+# Default install root: ~/FocolVisionTools/AIAudioStudio
 set -euo pipefail
 
-SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TARGET_DIR="${1:-}"
+INSTALL_DIR="${1:-$HOME/FocolVisionTools/AIAudioStudio}"
 REPO_URL="${SFXFORGE_REPO_URL:-https://github.com/V-sion-V/AI-Audio-Studio.git}"
+SKILL_DEST_DIR="${SFXFORGE_SKILL_DEST:-$HOME/.gemini/config/skills/sfxforge}"
 WITH_LOCAL_AI="${SFXFORGE_WITH_LOCAL_AI:-0}"
 SKIP_LIBRARY="${SFXFORGE_SKIP_LIBRARY:-0}"
+FREESOUND_KEY="${FREESOUND_API_KEY:-}"
 
-echo "=== SFXForge Automated Bootstrap (POSIX) ==="
-echo "Skill directory: $SKILL_DIR"
+# Expand leading ~
+INSTALL_DIR="${INSTALL_DIR/#\~/$HOME}"
+mkdir -p "$(dirname "$INSTALL_DIR")"
+INSTALL_DIR="$(cd "$(dirname "$INSTALL_DIR")" && pwd)/$(basename "$INSTALL_DIR")"
 
-if [[ -z "$TARGET_DIR" ]]; then
-  CANDIDATE="$(cd "$SKILL_DIR/../../.." 2>/dev/null && pwd || true)"
-  if [[ -n "$CANDIDATE" && -f "$CANDIDATE/pyproject.toml" && -d "$CANDIDATE/sfxforge" ]]; then
-    TARGET_DIR="$CANDIDATE"
-  else
-    TARGET_DIR="$(pwd)"
-  fi
+echo "=== AI-Audio-Studio (SFXForge) Installer (POSIX) ==="
+echo "Install directory : $INSTALL_DIR"
+echo "Global Skill path : $SKILL_DEST_DIR"
+
+if [[ ! -d "$INSTALL_DIR/sfxforge" ]]; then
+  echo "Cloning AI-Audio-Studio from $REPO_URL into $INSTALL_DIR..."
+  git clone "$REPO_URL" "$INSTALL_DIR"
+else
+  echo "Existing installation detected at $INSTALL_DIR (updating in place)."
 fi
 
-echo "Target workspace: $TARGET_DIR"
-mkdir -p "$TARGET_DIR"
+cd "$INSTALL_DIR"
 
-if [[ ! -d "$TARGET_DIR/sfxforge" ]]; then
-  BUNDLED_ZIP="$SKILL_DIR/resources/sfxforge_source.zip"
-  if [[ -f "$BUNDLED_ZIP" ]]; then
-    echo "Unpacking self-contained SFXForge source bundle into $TARGET_DIR..."
-    unzip -o "$BUNDLED_ZIP" -d "$TARGET_DIR" >/dev/null
-  elif [[ -n "$REPO_URL" ]]; then
-    echo "Cloning SFXForge repository from $REPO_URL..."
-    git clone "$REPO_URL" "$TARGET_DIR"
-  else
-    echo "ERROR: sfxforge source not found and neither resources/sfxforge_source.zip nor SFXFORGE_REPO_URL is set." >&2
-    exit 1
-  fi
-fi
-
-cd "$TARGET_DIR"
+export HF_HOME="$INSTALL_DIR/models/huggingface"
+export SFXFORGE_HOME="$INSTALL_DIR"
+mkdir -p "$HF_HOME"
 
 GPU_NAME=""
 if command -v nvidia-smi >/dev/null 2>&1; then
@@ -73,12 +66,16 @@ if [[ "$WITH_LOCAL_AI" == "1" ]]; then
   fi
 fi
 
-[[ -d .git ]] || (git init && git branch -M main)
-
 if [[ "$SKIP_LIBRARY" != "1" ]]; then
-  .venv/bin/sfxforge library sync-free
-  .venv/bin/sfxforge soundfont sync --pack musescore_general
+  .venv/bin/sfxforge --workspace "$INSTALL_DIR" library sync-free
+  .venv/bin/sfxforge --workspace "$INSTALL_DIR" soundfont sync --pack musescore_general
 fi
 
-.venv/bin/sfxforge doctor
-echo "SFXForge bootstrap completed!"
+if [[ -n "$FREESOUND_KEY" ]]; then
+  .venv/bin/sfxforge --workspace "$INSTALL_DIR" library freesound-auth "$FREESOUND_KEY"
+fi
+
+.venv/bin/python scripts/install_skill.py --install-dir "$INSTALL_DIR" --dest-skill-dir "$SKILL_DEST_DIR"
+.venv/bin/sfxforge --workspace "$INSTALL_DIR" doctor
+
+echo "Installation completed! Tool root: $INSTALL_DIR | Global Skill: $SKILL_DEST_DIR/SKILL.md"

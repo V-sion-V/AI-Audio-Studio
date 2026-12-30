@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from sfxforge.core.audio_utils import load_audio_file, save_wav
+from sfxforge.core.paths import get_install_root
 
 
 class FreesoundClient:
@@ -20,9 +21,11 @@ class FreesoundClient:
 
     def __init__(self, workspace_root: Path | None = None, api_key: str | None = None) -> None:
         self.workspace_root = (workspace_root or Path.cwd()).resolve()
-        self.secrets_path = self.workspace_root / ".sfxforge_secrets.json"
-        self.cache_dir = self.workspace_root / "library" / "cache" / "freesound"
-        self.library_fs_dir = self.workspace_root / "library" / "freesound"
+        self.install_root = get_install_root()
+        self.secrets_path = self.install_root / ".sfxforge_secrets.json"
+        self._ws_secrets_path = self.workspace_root / ".sfxforge_secrets.json"
+        self.cache_dir = self.install_root / "library" / "cache" / "freesound"
+        self.library_fs_dir = self.install_root / "library" / "freesound"
         self._api_key = api_key
 
     def get_api_key(self) -> str:
@@ -31,14 +34,15 @@ class FreesoundClient:
         env_key = os.environ.get("FREESOUND_API_KEY", "").strip()
         if env_key:
             return env_key
-        if self.secrets_path.exists():
-            try:
-                data = json.loads(self.secrets_path.read_text(encoding="utf-8"))
-                k = str(data.get("freesound_api_key", "")).strip()
-                if k:
-                    return k
-            except Exception:
-                pass
+        for sp in (self._ws_secrets_path, self.secrets_path):
+            if sp.exists():
+                try:
+                    data = json.loads(sp.read_text(encoding="utf-8"))
+                    k = str(data.get("freesound_api_key", "")).strip()
+                    if k:
+                        return k
+                except Exception:
+                    pass
         raise RuntimeError(
             "Freesound API key not configured. Get your free API key at https://freesound.org/apiv2/apply/ "
             "and run: `sfxforge library freesound-auth <YOUR_API_KEY>` (or set FREESOUND_API_KEY env var)."

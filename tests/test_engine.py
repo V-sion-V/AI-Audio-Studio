@@ -210,3 +210,51 @@ def test_gui_server_api(tmp_path: Path) -> None:
         server.shutdown()
         server.server_close()
 
+
+def test_install_skill_rewrites_paths(tmp_path: Path) -> None:
+    """Verify install_skill.py copies usage-only Skill and rewrites all tool path placeholders."""
+    import importlib.util
+
+    repo_root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("install_skill", repo_root / "scripts" / "install_skill.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    fake_install = tmp_path / "FocolVisionTools" / "AIAudioStudio"
+    fake_dest = tmp_path / "global_skills" / "sfxforge"
+    written_skill = mod.install_skill(repo_root / ".agents" / "skills" / "sfxforge", fake_install, fake_dest)
+
+    assert written_skill.exists()
+    text = written_skill.read_text(encoding="utf-8")
+    assert "{{" not in text and "}}" not in text
+    assert str(fake_install.resolve()) in text
+    assert (fake_dest / "references" / "sound_design_recipes.md").exists()
+
+
+def test_cross_workspace_shared_install_fallback(tmp_path: Path, monkeypatch) -> None:
+    """Verify running from an arbitrary game workspace shares plugins/library/soundfonts from install_root."""
+    fake_install = tmp_path / "FocolVisionTools" / "AIAudioStudio"
+    (fake_install / "library" / "soundfonts").mkdir(parents=True)
+    sf_dummy = fake_install / "library" / "soundfonts" / "CustomPiano.sf2"
+    sf_dummy.write_bytes(b"0" * 120_000)
+    (fake_install / "library" / "index.json").write_text(
+        json.dumps({"count": 1, "entries": [{"filename": "sword.wav", "rel_path": "library/cc0/sword.wav", "pack": "cc0", "license": "CC0-1.0", "ucs_category": "WEAP", "tokens": ["sword"], "duration_ms": 200.0, "spectral_centroid_hz": 1200.0}]}),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setenv("SFXFORGE_HOME", str(fake_install))
+    game_ws = tmp_path / "MyCartoonUnityGame"
+    game_ws.mkdir()
+
+    from sfxforge.library.manager import SFXLibraryManager
+    from sfxforge.library.soundfonts import SoundFontManager
+
+    lib = SFXLibraryManager(game_ws)
+    assert len(lib.search("sword")) == 1
+    assert lib.base_root == fake_install.resolve()
+
+    sf_mgr = SoundFontManager(game_ws)
+    assert sf_mgr.resolve("auto") == sf_dummy.resolve()
+
+

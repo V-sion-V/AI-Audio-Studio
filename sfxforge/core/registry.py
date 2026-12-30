@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from typing import TypeVar
 
+from sfxforge.core.paths import get_install_root
 from sfxforge.core.plugin_base import (
     AnalyzerPlugin,
     BasePlugin,
@@ -42,7 +43,11 @@ class PluginRegistry:
         self._plugin_sources.clear()
 
         self._discover_builtin()
-        self._discover_custom_dir(self.workspace_root / "plugins")
+        install_plugins = (get_install_root() / "plugins").resolve()
+        workspace_plugins = (self.workspace_root / "plugins").resolve()
+        self._discover_custom_dir(install_plugins)
+        if workspace_plugins != install_plugins:
+            self._discover_custom_dir(workspace_plugins)
         return {k.value: len(v) for k, v in self._plugins.items()}
 
     def _register_from_module(self, module: object, origin: str) -> None:
