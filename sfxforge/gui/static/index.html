@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SFXForge Studio — Plugin-First Mini-DAW</title>
+<style>
+  :root {
+    --bg: #0e1218;
+    --panel: #151b24;
+    --panel-2: #1c2431;
+    --border: #2a3446;
+    --text: #e6edf7;
+    --muted: #8b9bb4;
+    --accent: #4f8cff;
+    --accent-2: #f59e0b;
+    --pass: #22c55e;
+    --fail: #ef4444;
+    --mute: #dc2626;
+    --solo: #eab308;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", Inter, system-ui, sans-serif;
+    background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+    background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  .logo { font-weight: 700; font-size: 15px; letter-spacing: 0.4px; color: #7db0ff; margin-right: 6px; }
+  select, input[type="text"], input[type="number"] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 8px; font-size: 12px;
+  }
+  button {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 10px; font-size: 12px; cursor: pointer; font-weight: 600;
+  }
+  button:hover { border-color: var(--accent); background: #232d3d; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #3b7bff; }
+  button.warn { background: #3c2f14; border-color: #b45309; color: #fcd34d; }
+  button.small { padding: 3px 7px; font-size: 11px; }
+  .pill {
+    padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: var(--panel-2); border: 1px solid var(--border);
+  }
+  .pill.pass { color: var(--pass); border-color: #166534; background: #0d2618; }
+  .pill.fail { color: var(--fail); border-color: #991b1b; background: #2a1215; }
+  .spacer { flex: 1; }
+  .workspace {
+    flex: 1; display: grid; grid-template-columns: 245px 1fr 340px; min-height: 0;
+  }
+  .tracks-col {
+    background: var(--panel); border-right: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column;
+  }
+  .col-head {
+    padding: 8px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px;
+    color: var(--muted); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;
+  }
+  .track-card {
+    height: 82px; padding: 8px 10px; border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; justify-content: space-between; cursor: pointer;
+    border-left: 4px solid var(--accent);
+  }
+  .track-card.selected { background: #1e2838; }
+  .track-row { display: flex; align-items: center; gap: 6px; }
+  .track-name { font-size: 12px; font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn-ms { width: 22px; height: 20px; padding: 0; font-size: 10px; }
+  .btn-ms.mute-on { background: var(--mute); border-color: var(--mute); color: #fff; }
+  .btn-ms.solo-on { background: var(--solo); border-color: var(--solo); color: #111; }
+  .timeline-col {
+    display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #0c1016;
+  }
+  .timeline-wrap { flex: 1; overflow: auto; position: relative; }
+  canvas#timeline { display: block; cursor: crosshair; }
+  .bottom-dock {
+    height: 195px; border-top: 1px solid var(--border); background: var(--panel);
+    display: grid; grid-template-columns: 1fr 270px; min-height: 0;
+  }
+  .spec-box { padding: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #11151c; }
+  .spec-box img { max-width: 100%; max-height: 100%; border-radius: 4px; }
+  .qa-box { padding: 10px; overflow-y: auto; border-left: 1px solid var(--border); font-size: 12px; }
+  .qa-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .metric { background: var(--bg); padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); }
+  .metric label { display: block; font-size: 10px; color: var(--muted); }
+  .metric span { font-size: 13px; font-weight: 700; }
+  .inspector-col {
+    background: var(--panel); border-left: 1px solid var(--border); overflow-y: auto; padding-bottom: 24px;
+  }
+  .section { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .section h4 { margin: 0 0 8px 0; font-size: 12px; color: #9ec5ff; display: flex; justify-content: space-between; align-items: center; }
+  .param-row { margin-bottom: 8px; }
+  .param-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .param-label strong { color: var(--text); font-weight: 600; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .fx-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-bottom: 8px; }
+  .fx-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; font-weight: 600; }
+  .status-msg { font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">SFXForge Studio</span>
+  <select id="projectSelect" title="Select SFX Project"></select>
+  <button class="primary" id="btnRender">Render & Play</button>
+  <button id="btnStop">Stop</button>
+  <button id="btnLoop">Loop: OFF</button>
+  <button class="warn" id="btnReel">Audition Variations</button>
+  <button id="btnSave">Save .sfxproj.json</button>
+  <button id="btnReloadPlugins" title="Hot-reload newly added plugins from plugins/">Reload Plugins</button>
+  <label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px;">
+    <input type="checkbox" id="chkAutoSync" checked /> Auto-Sync AI Edits
+  </label>
+  <div class="spacer"></div>
+  <span id="qaBadge" class="pill">Ready</span>
+  <span id="statusMsg" class="status-msg"></span>
+</header>
+
+<div class="workspace">
+  <!-- Track Controls -->
+  <div class="tracks-col">
+    <div class="col-head">
+      <span>Tracks</span>
+      <div>
+        <button class="small" id="btnMaster">Master FX</button>
+        <button class="small" id="btnAddTrack">+ Track</button>
+      </div>
+    </div>
+    <div id="tracksList"></div>
+  </div>
+
+  <!-- Timeline + Bottom Spectrogram/QA Dock -->
+  <div class="timeline-col">
+    <div class="col-head">
+      <span>Timeline (Drag clips horizontally to shift timing ms)</span>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span style="font-size:11px;">Zoom:</span>
+        <input id="zoomSlider" type="range" min="0.15" max="1.6" step="0.05" value="0.55" style="width:110px;" />
+      </div>
+    </div>
+    <div class="timeline-wrap" id="timelineWrap">
+      <canvas id="timeline" width="1200" height="420"></canvas>
+    </div>
+    <div class="bottom-dock">
+      <div class="spec-box">
+        <img id="specImg" alt="Render to view Waveform & Spectrogram" />
+      </div>
+      <div class="qa-box">
+        <div style="font-size:11px;font-weight:700;color:#9ec5ff;margin-bottom:6px;">OBJECTIVE DSP QA TELEMETRY</div>
+        <div class="qa-grid" id="qaGrid"></div>
+        <div id="qaNotes" style="font-size:11px;color:#fcd34d;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dynamic Schema-Driven Inspector -->
+  <div class="inspector-col">
+    <div class="col-head">
+      <span id="inspectorTitle">Inspector</span>
+      <span id="inspectorSub" style="font-size:10px;color:#7db0ff;"></span>
+    </div>
+    <div id="inspectorBody"></div>
+  </div>
+</div>
+
+<script>
+const state = {
+  projects: [],
+  currentPath: "",
+  mtime: 0,
+  project: null,
+  plugins: { source: [], effect: [], analyzer: [], exporter: [] },
+  pluginMap: {},
+  clipWaveforms: {},
+  selection: { type: "master", trackIdx: -1, clipIdx: -1 },
+  pxPerMs: 0.55,
+  loop: false,
+  audioCtx: null,
+  audioSource: null,
+  lastAudioUrl: "",
+  dragging: null,
+};
+
+function setStatus(msg) { document.getElementById("statusMsg").textContent = msg; }
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+async function loadPlugins() {
+  const data = await api("/api/plugins");
+  state.plugins = { source: [], effect: [], analyzer: [], exporter: [] };
+  state.pluginMap = {};
+  for (const p of data.plugins) {
+    state.plugins[p.kind].push(p);
+    state.pluginMap[`${p.kind}:${p.name}`] = p;
+  }
+}
+
+async function loadProjects() {
+  const data = await api("/api/projects");
+  state.projects = data.projects;
+  const sel = document.getElementById("projectSelect");
+  sel.innerHTML = "";
+  for (const p of state.projects) {
+    const opt = document.createElement("option");
+    opt.value = p; opt.textContent = p;
+    sel.appendChild(opt);
+  }
+  const initial = data.initial ? state.projects.find(p => data.initial.replace(/\\/g,"/").endsWith(p)) : state.projects[0];
+  if (initial) {
+    sel.value = initial;
+    await openProject(initial);
+  }
+}
+
+async function openProject(relPath) {
+  const data = await api(`/api/project?path=${encodeURIComponent(relPath)}`);
+  state.currentPath = data.path;
+  state.mtime = data.mtime;
+  state.project = data.project;
+  state.selection = state.project.tracks.length && state.project.tracks[0].clips.length
+    ? { type: "clip", trackIdx: 0, clipIdx: 0 }
+    : { type: "master", trackIdx: -1, clipIdx: -1 };
+  renderUI();
+  await renderAudio(false);
+}
+
+async function saveProject() {
+  if (!state.project || !state.currentPath) return;
+  const res = await api("/api/project/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: state.currentPath, project: state.project }),
+  });
+  state.mtime = res.mtime;
+  setStatus(`Saved ${state.currentPath}`);
+}
+
+async function playAudioUrl(url) {
+  stopAudio();
+  if (!state.audioCtx) state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const resp = await fetch(url);
+  const arr = await resp.arrayBuffer();
+  const buf = await state.audioCtx.decodeAudioData(arr);
+  const src = state.audioCtx.createBufferSource();
+  src.buffer = buf;
+  src.loop = state.loop;
+  src.connect(state.audioCtx.destination);
+  src.start();
+  state.audioSource = src;
+}
+
+function stopAudio() {
+  if (state.audioSource) {
+    try { state.audioSource.stop(); } catch (_) {}
+    state.audioSource = null;
+  }
+}
+
+async function renderAudio(autoPlay = true, soloTrackId = null) {
+  if (!state.project) return;
+  setStatus("Rendering...");
+  try {
+    const res = await api("/api/render", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project: state.project, variation_index: 0, solo_track_id: soloTrackId }),
+    });
+    state.clipWaveforms = res.clip_waveforms || {};
+    state.lastAudioUrl = res.audio_url;
+    document.getElementById("specImg").src = res.spectrogram_url;
+    updateQA(res.qa);
+    drawTimeline();
+    setStatus(`Rendered ${res.duration_ms}ms`);
+    if (autoPlay) await playAudioUrl(res.audio_url);
+  } catch (err) {
+    setStatus(`Error: ${err.message}`);
+  }
+}
+
+async function renderVariationsReel() {
+  if (!state.project) return;
+  setStatus("Rendering variations reel...");
+  try {
+    const res = await api("/api/render_variations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project: state.project, count: state.project.variation_rules.count || 4 }),
+    });
+    const d = res.diversity;
+    setStatus(`Reel ready (${d.count} vars | sim ${d.min_similarity}..${d.max_similarity})`);
+    await playAudioUrl(res.reel_url);
+  } catch (err) {
+    setStatus(`Error: ${err.message}`);
+  }
+}
+
+function updateQA(qa) {
+  const badge = document.getElementById("qaBadge");
+  badge.className = "pill " + (qa.passed ? "pass" : "fail");
+  badge.textContent = qa.passed ? `PASS · ${qa.integrated_lufs} LUFS · ${qa.true_peak_dbtp} dBTP` : "QA FAIL";
+  const grid = document.getElementById("qaGrid");
+  const cells = [
+    ["LUFS", `${qa.integrated_lufs} LUFS`],
+    ["True Peak", `${qa.true_peak_dbtp} dBTP`],
+    ["Duration", `${qa.duration_ms} ms`],
+    ["Peak Impact", `${qa.peak_impact_ms} ms`],
+    ["Centroid", `${qa.spectral_centroid_hz} Hz`],
+    ["Phase Corr", `${qa.phase_correlation}`],
+  ];
+  grid.innerHTML = cells.map(([k,v]) => `<div class="metric"><label>${k}</label><span>${v}</span></div>`).join("");
+  const notes = [...(qa.failures || []).map(x => `FAIL: ${x}`), ...(qa.warnings || []).map(x => `WARN: ${x}`)];
+  document.getElementById("qaNotes").innerHTML = notes.join("<br/>") || "<span style='color:#22c55e'>All hard gates passed.</span>";
+}
+
+function renderUI() {
+  renderTracks();
+  drawTimeline();
+  renderInspector();
+}
+
+function renderTracks() {
+  const list = document.getElementById("tracksList");
+  list.innerHTML = "";
+  if (!state.project) return;
+  state.project.tracks.forEach((t, idx) => {
+    const card = document.createElement("div");
+    card.className = "track-card" + (state.selection.trackIdx === idx ? " selected" : "");
+    card.style.borderLeftColor = t.color || "#4f8cff";
+    card.onclick = () => { state.selection = { type: "track", trackIdx: idx, clipIdx: -1 }; renderUI(); };
+    card.innerHTML = `
+      <div class="track-row">
+        <span class="track-name" title="${t.name}">${idx + 1}. ${t.name}</span>
+        <button class="btn-ms ${t.mute ? "mute-on" : ""}" data-act="mute">M</button>
+        <button class="btn-ms ${t.solo ? "solo-on" : ""}" data-act="solo">S</button>
+      </div>
+      <div class="track-row" style="font-size:10px;color:var(--muted);">
+        <span>Vol ${t.gain_db.toFixed(1)}dB</span>
+        <input type="range" min="-36" max="12" step="0.5" value="${t.gain_db}" data-act="gain" style="flex:1;" />
+      </div>
+    `;
+    card.querySelector('[data-act="mute"]').onclick = (e) => { e.stopPropagation(); t.mute = !t.mute; renderUI(); renderAudio(false); };
+    card.querySelector('[data-act="solo"]').onclick = (e) => { e.stopPropagation(); t.solo = !t.solo; renderUI(); renderAudio(false); };
+    card.querySelector('[data-act="gain"]').oninput = (e) => { e.stopPropagation(); t.gain_db = parseFloat(e.target.value); card.querySelector("span:nth-child(1)"); renderTracks(); };
+    card.querySelector('[data-act="gain"]').onchange = () => renderAudio(false);
+    list.appendChild(card);
+  });
+}
+
+function drawTimeline() {
+  const canvas = document.getElementById("timeline");
+  const ctx = canvas.getContext("2d");
+  if (!state.project) return;
+  const rowH = 82, headH = 26;
+  const maxMs = Math.max(1800, ...state.project.tracks.flatMap(t => t.clips.map(c => c.start_ms + (c.duration_ms || c.source.params.duration_ms || 600) + 300)));
+  canvas.width = Math.max(920, Math.ceil(maxMs * state.pxPerMs));
+  canvas.height = Math.max(300, headH + state.project.tracks.length * rowH + 20);
+
+  ctx.fillStyle = "#0c1016";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Ruler
+  ctx.fillStyle = "#151b24";
+  ctx.fillRect(0, 0, canvas.width, headH);
+  ctx.strokeStyle = "#242e3e";
+  ctx.fillStyle = "#8b9bb4";
+  ctx.font = "10px monospace";
+  const stepMs = state.pxPerMs > 0.7 ? 50 : 100;
+  for (let ms = 0; ms <= maxMs; ms += stepMs) {
+    const x = ms * state.pxPerMs;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+    ctx.fillText(`${ms}ms`, x + 3, 16);
+  }
+
+  // Hit-point vertical marker
+  if (state.project.spec.hit_point_ms != null) {
+    const hx = state.project.spec.hit_point_ms * state.pxPerMs;
+    ctx.strokeStyle = "#ff5c5c";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(hx, headH); ctx.lineTo(hx, canvas.height); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#ff5c5c";
+    ctx.fillText(`HIT ${state.project.spec.hit_point_ms}ms`, hx + 4, headH + 12);
+  }
+
+  // Track rows & clips
+  state.project.tracks.forEach((t, ti) => {
+    const y = headH + ti * rowH;
+    ctx.fillStyle = ti % 2 === 0 ? "#10151e" : "#0d121a";
+    ctx.fillRect(0, y, canvas.width, rowH);
+    ctx.strokeStyle = "#1f2735";
+    ctx.beginPath(); ctx.moveTo(0, y + rowH); ctx.lineTo(canvas.width, y + rowH); ctx.stroke();
+
+    t.clips.forEach((c, ci) => {
+      const dur = c.duration_ms || c.source.params.duration_ms || 550;
+      const x = c.start_ms * state.pxPerMs;
+      const w = Math.max(26, dur * state.pxPerMs);
+      const selected = state.selection.type === "clip" && state.selection.trackIdx === ti && state.selection.clipIdx === ci;
+      ctx.fillStyle = c.enabled ? (t.color || "#3b82f6") + "33" : "#33333344";
+      ctx.strokeStyle = selected ? "#ffffff" : (t.color || "#4f8cff");
+      ctx.lineWidth = selected ? 2 : 1.2;
+      ctx.fillRect(x, y + 6, w, rowH - 12);
+      ctx.strokeRect(x, y + 6, w, rowH - 12);
+
+      // Draw waveform peaks if available
+      const peaks = state.clipWaveforms[c.id];
+      if (peaks && peaks.length) {
+        const midY = y + rowH / 2 + 4;
+        const ampH = (rowH - 30) / 2;
+        ctx.fillStyle = (t.color || "#4f8cff") + "cc";
+        const bw = w / peaks.length;
+        peaks.forEach((pk, k) => {
+          const h = Math.max(1, pk * ampH);
+          ctx.fillRect(x + k * bw, midY - h, Math.max(1, bw - 0.5), h * 2);
+        });
+      }
+
+      ctx.fillStyle = "#eef4ff";
+      ctx.font = "bold 11px Segoe UI";
+      ctx.fillText(`${c.id} [${c.source.plugin}] @${Math.round(c.start_ms)}ms`, x + 5, y + 19);
+    });
+  });
+}
+
+function buildParamControl(spec, currentVal, onChange) {
+  const row = document.createElement("div");
+  row.className = "param-row";
+  const val = currentVal !== undefined ? currentVal : spec.default;
+  if (spec.type === "bool") {
+    row.innerHTML = `<label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" ${val ? "checked" : ""}/> ${spec.name} <span style="color:var(--muted);font-size:10px;">${spec.description || ""}</span></label>`;
+    row.querySelector("input").onchange = (e) => onChange(e.target.checked);
+    return row;
+  }
+  if (spec.type === "choice") {
+    row.innerHTML = `<div class="param-label"><strong>${spec.name}</strong><span>${spec.unit || ""}</span></div><select style="width:100%">${(spec.choices || []).map(ch => `<option value="${ch}" ${ch === val ? "selected" : ""}>${ch}</option>`).join("")}</select>`;
+    row.querySelector("select").onchange = (e) => onChange(e.target.value);
+    return row;
+  }
+  if (spec.type === "string") {
+    row.innerHTML = `<div class="param-label"><strong>${spec.name}</strong></div><input type="text" style="width:100%" value="${String(val).replace(/"/g, "&quot;")}" />`;
+    row.querySelector("input").onchange = (e) => onChange(e.target.value);
+    return row;
+  }
+  const min = spec.min ?? 0, max = spec.max ?? 100, step = spec.step ?? (spec.type === "int" ? 1 : 0.05);
+  row.innerHTML = `<div class="param-label"><strong>${spec.name}</strong><span class="val-disp">${Number(val).toFixed(spec.type === "int" ? 0 : 2)} ${spec.unit || ""}</span></div><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" />`;
+  const disp = row.querySelector(".val-disp");
+  const inp = row.querySelector("input");
+  inp.oninput = (e) => {
+    const v = spec.type === "int" ? parseInt(e.target.value, 10) : parseFloat(e.target.value);
+    disp.textContent = `${v.toFixed(spec.type === "int" ? 0 : 2)} ${spec.unit || ""}`;
+    onChange(v, false);
+  };
+  inp.onchange = (e) => {
+    const v = spec.type === "int" ? parseInt(e.target.value, 10) : parseFloat(e.target.value);
+    onChange(v, true);
+  };
+  return row;
+}
+
+function renderFXSection(container, title, fxList) {
+  const sec = document.createElement("div");
+  sec.className = "section";
+  const addSel = `<select id="addFxSel">${state.plugins.effect.map(p => `<option value="${p.name}">${p.name}</option>`).join("")}</select>`;
+  sec.innerHTML = `<h4><span>${title}</span><span>${addSel} <button class="small" id="btnAddFx">+ FX</button></span></h4>`;
+  sec.querySelector("#btnAddFx").onclick = () => {
+    const name = sec.querySelector("#addFxSel").value;
+    const meta = state.pluginMap[`effect:${name}`];
+    const defaults = {};
+    (meta.params || []).forEach(ps => { defaults[ps.name] = ps.default; });
+    fxList.push({ id: `${name}_${fxList.length}`, plugin: name, enabled: true, params: defaults });
+    renderInspector(); renderAudio(false);
+  };
+
+  fxList.forEach((node, idx) => {
+    const card = document.createElement("div");
+    card.className = "fx-card";
+    card.innerHTML = `
+      <div class="fx-head">
+        <input type="checkbox" ${node.enabled ? "checked" : ""} data-en />
+        <span style="flex:1">${node.plugin}</span>
+        <button class="small" data-del>x</button>
+      </div>
+    `;
+    card.querySelector("[data-en]").onchange = (e) => { node.enabled = e.target.checked; renderAudio(false); };
+    card.querySelector("[data-del]").onclick = () => { fxList.splice(idx, 1); renderInspector(); renderAudio(false); };
+    const meta = state.pluginMap[`effect:${node.plugin}`];
+    if (meta) {
+      meta.params.forEach(ps => {
+        card.appendChild(buildParamControl(ps, node.params[ps.name], (val, commit) => {
+          node.params[ps.name] = val;
+          if (commit !== false) renderAudio(false);
+        }));
+      });
+    }
+    sec.appendChild(card);
+  });
+  container.appendChild(sec);
+}
+
+function renderInspector() {
+  const body = document.getElementById("inspectorBody");
+  body.innerHTML = "";
+  if (!state.project) return;
+  const titleEl = document.getElementById("inspectorTitle");
+  const subEl = document.getElementById("inspectorSub");
+
+  if (state.selection.type === "clip") {
+    const t = state.project.tracks[state.selection.trackIdx];
+    const c = t.clips[state.selection.clipIdx];
+    titleEl.textContent = `Clip: ${c.id}`;
+    subEl.textContent = c.source.plugin;
+
+    const base = document.createElement("div");
+    base.className = "section";
+    base.innerHTML = `<h4>Timeline & Gain</h4>`;
+    const coreSpecs = [
+      { name: "start_ms", type: "float", min: 0, max: 3000, step: 5, unit: "ms" },
+      { name: "gain_db", type: "float", min: -36, max: 18, step: 0.5, unit: "dB" },
+      { name: "pitch_semitones", type: "float", min: -18, max: 18, step: 0.5, unit: "st" },
+      { name: "fade_in_ms", type: "float", min: 0, max: 500, step: 2, unit: "ms" },
+      { name: "fade_out_ms", type: "float", min: 0, max: 800, step: 5, unit: "ms" },
+    ];
+    coreSpecs.forEach(sp => {
+      base.appendChild(buildParamControl(sp, c[sp.name], (v, commit) => {
+        c[sp.name] = v; drawTimeline();
+        if (commit !== false) renderAudio(false);
+      }));
+    });
+    body.appendChild(base);
+
+    // Source plugin schema controls
+    const srcSec = document.createElement("div");
+    srcSec.className = "section";
+    srcSec.innerHTML = `<h4>Source Plugin <select id="srcSel">${state.plugins.source.map(p => `<option value="${p.name}" ${p.name === c.source.plugin ? "selected" : ""}>${p.name}</option>`).join("")}</select></h4>`;
+    srcSec.querySelector("#srcSel").onchange = (e) => {
+      const name = e.target.value;
+      const meta = state.pluginMap[`source:${name}`];
+      const d = {}; (meta.params || []).forEach(ps => d[ps.name] = ps.default);
+      c.source = { plugin: name, params: d };
+      renderUI(); renderAudio(false);
+    };
+    const smeta = state.pluginMap[`source:${c.source.plugin}`];
+    if (smeta) {
+      smeta.params.forEach(ps => {
+        srcSec.appendChild(buildParamControl(ps, c.source.params[ps.name], (v, commit) => {
+          c.source.params[ps.name] = v;
+          if (commit !== false) renderAudio(false);
+        }));
+      });
+    }
+    body.appendChild(srcSec);
+    renderFXSection(body, "Clip FX Chain", c.fx_chain);
+  } else if (state.selection.type === "track") {
+    const t = state.project.tracks[state.selection.trackIdx];
+    titleEl.textContent = `Track: ${t.name}`;
+    subEl.textContent = t.role;
+    const sec = document.createElement("div");
+    sec.className = "section";
+    sec.innerHTML = `<h4>Track Actions <button class="small" id="btnAddClip">+ Clip</button></h4>`;
+    sec.querySelector("#btnAddClip").onclick = () => {
+      const cid = `${t.id}_clip_${t.clips.length + 1}`;
+      t.clips.push({
+        id: cid, name: cid, role: t.role, enabled: true, start_ms: 0, offset_ms: 0, duration_ms: null,
+        gain_db: 0, pan: 0, pitch_semitones: 0, fade_in_ms: 2, fade_out_ms: 20, fade_curve: "equal_power",
+        source: { plugin: "whoosh_synth", params: {} }, fx_chain: [],
+      });
+      state.selection = { type: "clip", trackIdx: state.selection.trackIdx, clipIdx: t.clips.length - 1 };
+      renderUI(); renderAudio(false);
+    };
+    body.appendChild(sec);
+    renderFXSection(body, "Track FX Chain", t.fx_chain);
+  } else {
+    titleEl.textContent = "Master Bus & Delivery Spec";
+    subEl.textContent = state.project.asset_id;
+    const specSec = document.createElement("div");
+    specSec.className = "section";
+    specSec.innerHTML = `<h4>Game Audio Delivery Spec</h4>`;
+    const spList = [
+      { name: "target_lufs", type: "float", min: -28, max: -8, step: 0.5, unit: "LUFS" },
+      { name: "true_peak_ceiling_dbtp", type: "float", min: -4, max: -0.5, step: 0.1, unit: "dBTP" },
+      { name: "spatial_mode", type: "choice", choices: ["3d_mono", "2d_stereo"] },
+    ];
+    spList.forEach(sp => {
+      specSec.appendChild(buildParamControl(sp, state.project.spec[sp.name], (v, commit) => {
+        state.project.spec[sp.name] = v;
+        if (commit !== false) renderAudio(false);
+      }));
+    });
+    body.appendChild(specSec);
+    renderFXSection(body, "Master Bus FX Chain", state.project.master_fx);
+  }
+}
+
+// Timeline Mouse Interaction (Select & Drag Clips)
+const tlCanvas = document.getElementById("timeline");
+tlCanvas.onmousedown = (e) => {
+  if (!state.project) return;
+  const rect = tlCanvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const ti = Math.floor((my - 26) / 82);
+  if (ti < 0 || ti >= state.project.tracks.length) return;
+  const t = state.project.tracks[ti];
+  for (let ci = t.clips.length - 1; ci >= 0; ci--) {
+    const c = t.clips[ci];
+    const x = c.start_ms * state.pxPerMs;
+    const dur = c.duration_ms || c.source.params.duration_ms || 550;
+    const w = Math.max(26, dur * state.pxPerMs);
+    if (mx >= x && mx <= x + w) {
+      state.selection = { type: "clip", trackIdx: ti, clipIdx: ci };
+      state.dragging = { trackIdx: ti, clipIdx: ci, startMouseX: mx, origStartMs: c.start_ms };
+      renderUI();
+      return;
+    }
+  }
+  state.selection = { type: "track", trackIdx: ti, clipIdx: -1 };
+  renderUI();
+};
+window.onmousemove = (e) => {
+  if (!state.dragging || !state.project) return;
+  const rect = tlCanvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const deltaMs = (mx - state.dragging.startMouseX) / state.pxPerMs;
+  const clip = state.project.tracks[state.dragging.trackIdx].clips[state.dragging.clipIdx];
+  clip.start_ms = Math.max(0, Math.round(state.dragging.origStartMs + deltaMs));
+  drawTimeline();
+};
+window.onmouseup = () => {
+  if (state.dragging) {
+    state.dragging = null;
+    renderInspector();
+    renderAudio(false);
+  }
+};
+
+// Buttons & Events
+document.getElementById("projectSelect").onchange = (e) => openProject(e.target.value);
+document.getElementById("btnRender").onclick = () => renderAudio(true);
+document.getElementById("btnStop").onclick = () => stopAudio();
+document.getElementById("btnLoop").onclick = (e) => {
+  state.loop = !state.loop;
+  e.target.textContent = `Loop: ${state.loop ? "ON" : "OFF"}`;
+};
+document.getElementById("btnReel").onclick = () => renderVariationsReel();
+document.getElementById("btnSave").onclick = () => saveProject();
+document.getElementById("btnMaster").onclick = () => { state.selection = { type: "master", trackIdx: -1, clipIdx: -1 }; renderUI(); };
+document.getElementById("btnAddTrack").onclick = () => {
+  if (!state.project) return;
+  const idx = state.project.tracks.length + 1;
+  state.project.tracks.push({ id: `track_${idx}`, name: `Layer ${idx}`, role: "texture", color: "#34d399", mute: false, solo: false, gain_db: 0, pan: 0, clips: [], fx_chain: [] });
+  state.selection = { type: "track", trackIdx: idx - 1, clipIdx: -1 };
+  renderUI();
+};
+document.getElementById("btnReloadPlugins").onclick = async () => {
+  await api("/api/plugins/reload", { method: "POST", body: "{}" });
+  await loadPlugins();
+  renderInspector();
+  setStatus("Plugins reloaded from disk!");
+};
+document.getElementById("zoomSlider").oninput = (e) => { state.pxPerMs = parseFloat(e.target.value); drawTimeline(); };
+
+// Live Auto-Sync polling (when AI modifies `.sfxproj.json` via CLI, GUI hot-reloads!)
+setInterval(async () => {
+  if (!document.getElementById("chkAutoSync").checked || !state.currentPath || state.dragging) return;
+  try {
+    const data = await api(`/api/project?path=${encodeURIComponent(state.currentPath)}`);
+    if (data.mtime > state.mtime + 0.01) {
+      state.mtime = data.mtime;
+      state.project = data.project;
+      renderUI();
+      await renderAudio(false);
+      setStatus("Synced external AI edit!");
+    }
+  } catch (_) {}
+}, 1800);
+
+(async () => {
+  await loadPlugins();
+  await loadProjects();
+})();
+</script>
+</body>
+</html>

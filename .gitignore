@@ -1,0 +1,36 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Downloaded resources, models, SoundFonts, SFX libraries & secrets (installed on demand)
+/library/
+/models/
+.sfxforge_cache/
+.sfxforge_secrets.json
+.agents/skills/sfxforge/resources/*.zip
+
+# User-generated SFX projects, renders & audio binaries (never committed to tool repo)
+/examples/
+/projects/
+/outputs/
+*.sfxproj.json
+*.wav
+*.ogg
+*.mp3
+*.flac
+*.sf2
+*.sf3
+*.tmp.wav
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

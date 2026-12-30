@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sfxforge"
+version = "0.1.0"
+description = "Plugin-first pure-Python game SFX mini-DAW & AI Sound Designer workflow (CLI + Web GUI + MCP)"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.26.0",
+    "scipy>=1.12.0",
+    "soundfile>=0.12.1",
+    "pyloudnorm>=0.1.1",
+    "matplotlib>=3.8.0",
+    "pydantic>=2.6.0",
+    "click>=8.1.7",
+    "rich>=13.7.0",
+    "tinysoundfont>=0.3.7",
+    "mido>=1.3.0",
+]
+
+[project.optional-dependencies]
+vst3 = [
+    "pedalboard>=0.9.0",
+]
+ai-local = [
+    "diffusers>=0.32.0",
+    "transformers>=4.46.0",
+    "accelerate>=1.0.0",
+    "safetensors>=0.4.5",
+    "huggingface-hub>=0.26.0",
+    "einops>=0.8.0",
+    "librosa>=0.10.2",
+    "datasets>=2.21.0",
+]
+clap = [
+    "laion-clap>=1.1.4",
+]
+clean = [
+    "noisereduce>=3.0.2",
+]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+]
+
+[project.scripts]
+sfxforge = "sfxforge.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sfxforge"]
